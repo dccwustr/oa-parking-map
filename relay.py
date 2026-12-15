@@ -5,6 +5,8 @@ Usage: python relay.py <out.json>
 import json, os, re, sys, time
 from datetime import datetime, timedelta, timezone
 import urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from city import city_counts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TPE = timezone(timedelta(hours=8))
@@ -27,13 +29,14 @@ def get(tok, path):
     flt = ' or '.join("ParkingSegmentID eq '%s'" % i for i in SEGS)
     req = urllib.request.Request(BASE % path + '?' + urllib.parse.urlencode({'$filter': flt, '$format': 'JSON', '$top': 5000}),
                                  headers={'Authorization': 'Bearer ' + tok})
-    for attempt in range(3):
+    for attempt in range(5):
         try:
+            time.sleep(1)
             d = json.load(urllib.request.urlopen(req, timeout=60))
             return next((v for v in d.values() if isinstance(v, list)), d if isinstance(d, list) else [])
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 2:
-                time.sleep(5); continue
+            if e.code == 429 and attempt < 4:
+                time.sleep(10 * (attempt + 1)); continue
             raise
 
 
@@ -41,7 +44,11 @@ def main(out):
     tok = token()
     ga = {g['ParkingSegmentID']: g for g in get(tok, 'ParkingSegmentAvailability')}
     sa = {s['ParkingSpotID']: s for s in get(tok, 'ParkingSpotAvailability')}
-    allspots = get(tok, 'ParkingSpot')
+    allspots = [{'ParkingSpotID': x['id'], 'ParkingSegmentID': x['seg']} for x in json.load(open(os.path.join(HERE, 'spots.json'), encoding='utf-8'))]  # fixed list, saves a call
+    try:
+        cc = city_counts(SEGS)
+    except Exception:
+        cc = {}
     lanes = []
     for sid in P['parkSegs']:
         g = ga.get(sid, {})
@@ -50,7 +57,7 @@ def main(out):
                         for p in allspots if p.get('ParkingSegmentID') == sid), key=lambda x: x['no'])
         lanes.append({'id': sid, 'name': SEGS[sid]['name'], 'side': SIDE.get(sid, ('', ''))[0],
                       'avail': g.get('AvailableSpaces'), 'total': g.get('TotalSpaces') or SEGS[sid]['total'],
-                      'at': g.get('DataCollectTime'), 'spots': spots})
+                      'at': g.get('DataCollectTime'), 'city': cc.get(sid), 'spots': spots})
     near = []
     for sid, s in SEGS.items():
         g = ga.get(sid)

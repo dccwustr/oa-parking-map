@@ -93,7 +93,7 @@ label input{width:18px;height:18px}
 <div class="bar"><h2 id="summary"></h2>
   <label><input type="checkbox" id="live">Only live data</label></div>
 <div class="list" id="list"></div>
-<p class="note">Space outlines: 臺北市停管處 路邊停車格位 map (monthly). Live status: 交通部 TDX, checked every minute (TDX itself updates street counts about every 5 minutes). Street counts are the main number; each space shows when its own status last changed, and faded spaces have not changed for over 6 hours. Map: © OpenStreetMap contributors.</p>
+<p class="note">Space outlines: 臺北市停管處 路邊停車格位 map (monthly). Live status: 臺北市停管處 street counts (about every 10 minutes) as the main number, with 交通部 TDX space sensors as backup and detail, checked every minute. Street counts are the main number; each space shows when its own status last changed, and faded spaces have not changed for over 6 hours. Map: © OpenStreetMap contributors.</p>
 </div>
 <script src="data.js"></script>
 <script>
@@ -106,7 +106,11 @@ const FRESH = 120;  // minutes: a 'free' report older than this is treated as a 
 const tdxAvail = s => { const l = liveSeg(s); return l && l.avail != null ? l.avail : -99; };
 const ownSpots = s => L.spots.filter(x => x.seg === s.id && x.s);
 const freshFree = sp => sp.s === 2 && sp.at && minsAgo(sp.at) <= FRESH;
-const avail = s => { const mine = ownSpots(s); return mine.length ? mine.filter(freshFree).length : tdxAvail(s); };
+const cityOf = s => { const c = liveSeg(s) && liveSeg(s).city; return c && c.avail >= 0 && c.at && minsAgo(c.at) <= 30 ? c : null; };
+const sensorAvail = s => { const mine = ownSpots(s); return mine.length ? mine.filter(freshFree).length : tdxAvail(s); };
+const avail = s => { const c = cityOf(s); return c ? c.avail : sensorAvail(s); };
+const source = s => cityOf(s) ? 'city count ' + hhmm(cityOf(s).at) : ownSpots(s).length ? 'TDX sensors' : 'TDX street count';
+const justFreed = s => ownSpots(s).filter(sp => sp.s === 2 && sp.at && minsAgo(sp.at) <= 10);
 const total = s => { const l = liveSeg(s); return (l && l.total) || s.total; };
 const st = s => { const a = avail(s); return a < 0 ? 'none' : a === 0 ? 'full' : 'free'; };
 const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
@@ -202,7 +206,7 @@ const kindTxt = { '01': '順向 parallel', '02': '垂直 perpendicular', '03': '
 const fare = s => (s.fee ? 'NT$' + s.fee.replace('元', '') + '/hr ' : '') + (s.hours || '');
 function segLine(seg) { if (!seg) return 'Not part of a paid street section.'; const k = st(seg), l = liveSeg(seg);
   const a = k === 'free' ? `<b>${avail(seg)} free</b> of ${total(seg)}` : k === 'full' ? `<b>Full</b> (${total(seg)} spaces)` : 'No live count';
-  return `${a}${l && l.at ? ' at ' + hhmm(l.at) : ''} · ${fare(seg)}`; }
+  return `${a} · from ${source(seg)} · ${fare(seg)}`; }
 function spotTxt(sp) { if (!sp || !sp.s) return 'This space sends no status of its own.';
   const m = minsAgo(sp.at); if (sp.s === 2 && m > FRESH) return `This space: <b>sensor not updating</b>. It has said free since ${mdhm(sp.at)} (${agoTxt(m)} ago), so it is not counted.`;
   return `This space: <b>${sp.s === 2 ? '空位 free' : '有車 taken'}</b> since ${mdhm(sp.at)} (${agoTxt(m)} ago)${m > OLD ? ' · not changed for a long time, may be out of date' : ''}`; }
@@ -212,7 +216,7 @@ function showSpace(i) { const s = P.spaces[i], seg = segById[s.seg]; highlight(s
 const SIDE = { '3052072': '北側 north', '3046227': '南側 south', '3041119': '東側 east · your lane' };
 function renderPark() {
   const box = document.getElementById('pk-list'); box.innerHTML = '';
-  document.getElementById('pk-sub').textContent = 'Free = a sensor said free in the last 2 h. A space that has said free for longer is a stuck sensor: grey, not counted.';
+  document.getElementById('pk-sub').textContent = 'Main number: the city 停管處 count. When it has none: TDX sensors that said free in the last 2 h. Sensors that have said free for longer are stuck: grey, not counted.';
   P.parkSegs.forEach(id => { const s = segById[id]; if (!s) return; const b = document.createElement('button'); b.className = 'pk';
     const k = st(s); const badge = k === 'free' ? `<span class="badge ${avail(s) <= 1 ? 'b-low' : 'b-free'}">${avail(s)} free of ${total(s)}</span>` : k === 'full' ? `<span class="badge b-full">Full · ${total(s)}</span>` : '<span class="badge b-none">No live count</span>';
     const mine = L.spots.filter(sp => sp.seg === id).sort((a, b) => a.id.localeCompare(b.id));
@@ -220,7 +224,7 @@ function renderPark() {
       if (sp.s === 2 && m > FRESH) return `<span class="cell old">No.${sp.id.slice(-2)} 感測未更新 · ${agoTxt(m)}</span>`;
       return `<span class="cell ${sp.s === 2 ? 'f' : 'o'} ${m > OLD ? 'old' : ''}">No.${sp.id.slice(-2)} ${sp.s === 2 ? '空位' : '有車'} · ${agoTxt(m)}</span>`; }).join('');
     const l = liveSeg(s);
-    b.innerHTML = `<div class="t"><span class="n">${s.name} <span class="side">${SIDE[id]}</span></span>${badge}</div><div class="cells">${chips}</div><div class="none">${tdxAvail(s) >= 0 && tdxAvail(s) !== avail(s) ? 'TDX street count says ' + tdxAvail(s) + ' free · ' : ''}${l && l.at ? 'at ' + hhmm(l.at) + ' · ' : ''}${fare(s)}</div>`;
+    b.innerHTML = `<div class="t"><span class="n">${s.name} <span class="side">${SIDE[id]}</span></span>${badge}</div><div class="cells">${chips}</div><div class="none">${justFreed(s).length && avail(s) === 0 ? '<b>Just freed (sensor): ' + justFreed(s).map(sp => 'No.' + sp.id.slice(-2) + ' ' + minsAgo(sp.at) + ' min ago').join(', ') + '</b> · ' : ''}From ${source(s)}${cityOf(s) ? ' · sensors say ' + sensorAvail(s) + ' free' : ''} · ${fare(s)}</div>`;
     b.onclick = () => { highlight(id); zoomSeg(id); document.getElementById('card').innerHTML = `<b>${s.name}</b><br>${segLine(s)} · ~${s.d} m from the shop`; };
     box.appendChild(b); });
 }

@@ -9,6 +9,8 @@ import requests
 import streamlit as st
 import streamlit.components.v1 as components
 
+from city import city_counts
+
 HERE = Path(__file__).parent
 TPE = timezone(timedelta(hours=8))
 BASE = 'https://tdx.transportdata.tw/api/basic/v1/Parking/OnStreet/%s/City/Taipei'
@@ -41,7 +43,7 @@ def get(path):
         r = requests.get(BASE % path, params={'$filter': flt, '$format': 'JSON', '$top': 5000},
                          headers={'Authorization': 'Bearer ' + token()}, timeout=60)
         if r.status_code == 429 and attempt < 2:
-            time.sleep(5); continue
+            time.sleep(8); continue
         if r.status_code == 401 and attempt < 2:
             token.clear(); continue
         r.raise_for_status()
@@ -49,21 +51,29 @@ def get(path):
         return next((v for v in d.values() if isinstance(v, list)), d if isinstance(d, list) else [])
 
 
-@st.cache_data(ttl=86400, show_spinner=False)
-def spots():
-    return [dict(id=s['ParkingSpotID'], seg=s['ParkingSegmentID'], lat=s['Position']['PositionLat'],
-                 lon=s['Position']['PositionLon'], type=s.get('SpaceType')) for s in get('ParkingSpot')]
+@st.cache_data(show_spinner=False)
+def spots():  # fixed list of spaces (positions), saved in the repo: saves a TDX call
+    return json.loads((HERE / 'spots.json').read_text(encoding='utf-8'))
 
 
-@st.cache_data(ttl=55, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
+def city():
+    try:
+        return city_counts(SEG_IDS)
+    except Exception:
+        return {}
+
+
+@st.cache_data(ttl=60, show_spinner=False)
 def live():
     sp = spots()
     sa, ga = get('ParkingSpotAvailability'), get('ParkingSegmentAvailability')
+    cc = city()
     stt = {s['ParkingSpotID']: dict(s=s.get('SpotStatus'), at=s.get('DataCollectTime'), dev=s.get('DeviceStatus')) for s in sa}
     return dict(ok=True, fetched=datetime.now(TPE).strftime('%Y-%m-%dT%H:%M:%S+08:00'), error=None,
                 spots=[dict(p, **stt.get(p['id'], {})) for p in sp],
                 segs={g['ParkingSegmentID']: dict(avail=g.get('AvailableSpaces'), total=g.get('TotalSpaces'),
-                                                  at=g.get('DataCollectTime'), full=g.get('FullStatus')) for g in ga})
+                                                  at=g.get('DataCollectTime'), full=g.get('FullStatus'), city=cc.get(g['ParkingSegmentID'])) for g in ga})
 
 
 def current():
