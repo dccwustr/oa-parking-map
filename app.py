@@ -55,7 +55,7 @@ def spots():
                  lon=s['Position']['PositionLon'], type=s.get('SpaceType')) for s in get('ParkingSpot')]
 
 
-@st.cache_data(ttl=290, show_spinner=False)
+@st.cache_data(ttl=55, show_spinner=False)
 def live():
     sp = spots()
     sa, ga = get('ParkingSpotAvailability'), get('ParkingSegmentAvailability')
@@ -80,7 +80,7 @@ def current():
         return old
 
 
-@st.fragment(run_every=300)
+@st.fragment(run_every=60)
 def show():
     L = json.dumps(current(), ensure_ascii=False).replace('</', '<\\/')
     inline = ('<script>window.EMBED=true;window.LIVE=%s;</script>\n<script>%s</script>'
