@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Parking near the shop</title>
+<style>
+:root{--ink:#0F1720;--mute:#4B5563;--line:#E2E6EA;--free:#0E8A5F;--full:#6B7280;--bg:#F4F6F8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Noto Sans TC","PingFang TC",system-ui,sans-serif}
+.app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header{background:#fff;border-bottom:1px solid var(--line);padding:16px 16px 12px}
+h1{margin:0;font-size:20px;font-weight:700}
+.sub{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.mapwrap{position:relative;margin:12px 16px 0;height:420px;border-radius:14px;overflow:hidden;border:1px solid #DCE1E6;background:#EEF0EC;touch-action:none}
+svg{width:100%;height:100%;display:block;cursor:grab}
+.ctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.ctl button{width:44px;height:44px;border-radius:10px;border:1px solid #CBD2D9;background:#fff;font-size:20px;font-weight:600;color:var(--ink);cursor:pointer}
+.legend{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.94);border-radius:8px;padding:6px 8px;font-size:11px;color:#374151;display:grid;grid-template-columns:auto auto;gap:3px 10px}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.card{margin:8px 16px 0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mute);min-height:44px}
+.card b{color:var(--ink);font-size:15px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 4px}
+h2{margin:0;font-size:15px;font-weight:600}
+label{font-size:13px;color:#374151;display:flex;align-items:center;gap:6px;min-height:44px}
+label input{width:18px;height:18px}
+.list{padding:0 16px 20px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid var(--line);cursor:pointer;font:inherit;text-align:left}
+.row.on{border:2px solid #0E6B4A}
+.row .n{font-size:15px;font-weight:600;color:var(--ink)}
+.row .m{font-size:12px;color:var(--mute);margin-top:2px}
+.row .r{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
+.badge{font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;color:#fff;white-space:nowrap}
+.b-free{background:var(--free)}.b-low{background:#B45309}.b-full{background:var(--full)}.b-none{background:#E2E6EA;color:#374151}
+.fare{font-size:11px;color:var(--mute)}
+.tabs{display:flex;gap:8px;margin:12px 16px 0}
+.tab{flex:1;min-height:44px;border-radius:10px;border:1px solid #CBD2D9;background:#fff;font:inherit;font-size:14px;font-weight:600;color:#374151;cursor:pointer}
+.tab.on{background:#0F1720;border-color:#0F1720;color:#fff}
+.sec{margin:20px 16px 0;font-size:16px;font-weight:700}
+.parkbox{margin:10px 16px 0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.parkbox h2{font-size:16px}
+.pk-sub{margin:2px 0 8px;font-size:12px;color:var(--mute)}
+.pk{display:block;width:100%;text-align:left;font:inherit;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;cursor:pointer;min-height:44px}
+.pk:first-of-type{border-top:0}
+.pk .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pk .n{font-size:14px;font-weight:600}
+.pk .side{font-size:12px;color:var(--mute);font-weight:400}
+.cells{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cell{font-size:12px;padding:3px 7px;border-radius:7px;border:1px solid var(--line);color:#374151}
+.cell.f{background:#E7F5EE;border-color:#9ED4B9;color:#075E3F}
+.cell.o{background:#F1F2F4;color:#374151}
+.cell.old{opacity:.75}
+.none{font-size:12px;color:var(--mute);margin-top:4px}
+.warn{margin:6px 0 0;font-size:12px;color:#9A3412;background:#FFF4E5;border-radius:6px;padding:4px 8px}
+.note{font-size:11px;color:var(--mute);padding:0 16px 24px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>Parking near the shop</h1>
+  <p class="sub">和平東路三段119巷16號 · street spaces within 320 m · <span id="stamp"></span></p>
+  <p class="warn" id="warn" hidden></p>
+</header>
+<div class="tabs" role="group" aria-label="Map view">
+  <button id="v-park" class="tab on" aria-pressed="true">公園旁 Park</button>
+  <button id="v-all" class="tab" aria-pressed="false">周邊全部 All nearby</button>
+</div>
+<div class="mapwrap" id="wrap">
+  <svg id="map" aria-label="Map of street parking spaces near the shop" role="img"></svg>
+  <div class="ctl">
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">−</button>
+    <button id="zreset" aria-label="Show whole area" style="font-size:13px">全</button>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--free)"></i>空位</span>
+    <span><i style="background:#6B7280"></i>有車</span>
+    <span><i style="background:#9FD3BC"></i>空位·久未更新</span>
+    <span><i style="background:#C3C8CF"></i>有車·久未更新</span>
+    <span><i style="background:#fff;border:1px dashed #6B7280"></i>無即時資料</span>
+    <span><i style="background:#2563EB"></i>身障</span>
+    <span><i style="background:#F59E0B"></i>裝卸貨</span>
+  </div>
+</div>
+<section class="parkbox" aria-labelledby="pk-h">
+  <h2 id="pk-h">公園旁 18 格 · Park spaces</h2>
+  <p class="pk-sub" id="pk-sub"></p>
+  <div id="pk-list"></div>
+</section>
+<div class="card" id="card">Tap a street below or a space on the map. Pinch or use + to zoom in.</div>
+<h2 class="sec" id="all-h">周邊全部街道 · All nearby streets (320 m)</h2>
+<div class="bar"><h2 id="summary"></h2>
+  <label><input type="checkbox" id="live">Only live data</label></div>
+<div class="list" id="list"></div>
+<p class="note">Space outlines: 臺北市停管處 路邊停車格位 map (monthly). Live status: 交通部 TDX, refreshed every 5 minutes. Street counts are the main number; each space shows when its own status last changed, and faded spaces have not changed for over 6 hours. Map: © OpenStreetMap contributors.</p>
+</div>
+<script src="data.js"></script>
+<script>
+const P = window.PARK, NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('map');
+const segById = Object.fromEntries(P.segs.map(s => [s.id, s]));
+let L = { segs: {}, spots: [] };           // live data from TDX (live.js)
+const liveSeg = s => L.segs[s.id];
+const avail = s => { const l = liveSeg(s); return l && l.avail != null ? l.avail : -99; };
+const total = s => { const l = liveSeg(s); return (l && l.total) || s.total; };
+const st = s => { const a = avail(s); return a < 0 ? 'none' : a === 0 ? 'full' : 'free'; };
+const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
+const pts = p => p.map(q => q.join(',')).join(' ');
+const R = P.R;
+const SHOP = [121.5515293, 25.0252841];
+const toLocal = (lon, lat) => [(lon - SHOP[0]) * Math.cos(SHOP[1] * Math.PI / 180) * 111320, -(lat - SHOP[1]) * 110540];
+const hhmm = iso => iso ? iso.slice(11, 16) : '';
+const mdhm = iso => iso ? +iso.slice(5, 7) + '/' + +iso.slice(8, 10) + ' ' + iso.slice(11, 16) : '';
+const minsAgo = iso => Math.round((Date.now() - new Date(iso)) / 60000);
+const agoTxt = m => m < 60 ? m + ' min' : m < 1440 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : Math.floor(m / 1440) + ' days';
+const OLD = 6 * 60;  // a space whose status has not changed for 6 h is shown faded
+let vb = { x: -R, y: -R, w: 2 * R, h: 2 * R };
+function fitVB(x0, y0, x1, y1) {
+  const W = svg.clientWidth || 358, H = svg.clientHeight || 420, pad = 25;
+  let w = Math.max(x1 - x0 + 2 * pad, 60), h = Math.max(y1 - y0 + 2 * pad, 60);
+  if (w / h < W / H) w = h * W / H; else h = w * H / W;
+  vb = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h }; apply();
+}
+function apply() { svg.setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].join(' ')); try { sessionStorage.setItem('pk-vb', JSON.stringify(vb)); } catch (e) {} const px = vb.w / (svg.clientWidth || 358);
+  lab.forEach(l => { l.setAttribute('font-size', 11 * px); l.parentNode.setAttribute('stroke-width', 3 * px); });
+  pin.setAttribute('r', 6 * px); pin.setAttribute('stroke-width', 2 * px); sl.setAttribute('font-size', 11 * px); sl.setAttribute('y', -11 * px); sl.setAttribute('stroke-width', 3 * px); }
+// base map
+const gB = el('g', {});
+P.parks.forEach(p => el('polygon', { points: pts(p), fill: '#CFE5C8' }, gB));
+P.blds.forEach(p => el('polygon', { points: pts(p), fill: '#E2E0DA', stroke: '#D3D0C8', 'stroke-width': .5 }, gB));
+const gR = el('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+P.roads.forEach(r => el('polyline', { points: pts(r.p), stroke: '#CDD2D8', 'stroke-width': r.w + 2 }, gR));
+P.roads.forEach(r => el('polyline', { points: pts(r.p), stroke: '#FFFFFF', 'stroke-width': r.w }, gR));
+const best = {};
+P.labels.forEach(l => { let len = 0; for (let i = 1; i < l.p.length; i++) len += Math.hypot(l.p[i][0]-l.p[i-1][0], l.p[i][1]-l.p[i-1][1]); if (!best[l.t] || best[l.t].len < len) best[l.t] = { ...l, len }; });
+const lab = [];
+const gL = el('g', { 'font-weight': 700, fill: '#4B5563', 'text-anchor': 'middle', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 });
+Object.values(best).forEach(l => { if (l.len < 60) return; const i = Math.floor(l.p.length / 2), a = l.p[Math.max(i - 1, 0)], b = l.p[Math.min(i, l.p.length - 1)];
+  let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (Math.abs(m[0]) > R || Math.abs(m[1]) > R) return;
+  const tx = el('text', { x: m[0], y: m[1], transform: `rotate(${ang.toFixed(1)} ${m[0]} ${m[1]})`, 'font-family': '"Noto Sans TC","PingFang TC",sans-serif', 'dominant-baseline': 'middle' }, gL); tx.textContent = l.t; lab.push(tx); });
+// spaces
+const gS = el('g', {});
+const shapes = P.spaces.map((s, i) => { const e = el('polygon', { points: pts(s.pts), 'stroke-width': .35 }, gS);
+  e.style.cursor = 'pointer'; e.addEventListener('click', ev => { ev.stopPropagation(); showSpace(i); }); return e; });
+const cen = P.spaces.map(s => [s.pts.reduce((a, q) => a + q[0], 0) / s.pts.length, s.pts.reduce((a, q) => a + q[1], 0) / s.pts.length]);
+let match = [];   // P.spaces index -> live spot (nearest TDX spot of the same street, within 6 m)
+function matchSpots() {
+  match = P.spaces.map(() => null);
+  const bySeg = {}; L.spots.forEach(sp => (bySeg[sp.seg] = bySeg[sp.seg] || []).push({ sp, xy: toLocal(sp.lon, sp.lat) }));
+  Object.entries(bySeg).forEach(([seg, sps]) => {
+    // TDX car spaces pair with car outlines (01 small car, 22 shared); TDX sits ~2.5 m off the painted outline,
+    // so when counts agree, pair them in order along the street; otherwise nearest within 8 m.
+    const outs = P.spaces.map((s, i) => i).filter(i => P.spaces[i].seg === seg && (P.spaces[i].type === '01' || P.spaces[i].type === '22'));
+    if (!outs.length) return;
+    if (outs.length === sps.length) {
+      const all = outs.map(i => cen[i]); let a = all[0], b = all[0], far = -1;
+      all.forEach(p => all.forEach(q => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > far) { far = d; a = p; b = q; } }));
+      const ax = [b[0] - a[0], b[1] - a[1]], key = p => p[0] * ax[0] + p[1] * ax[1];
+      const so = outs.slice().sort((i, j) => key(cen[i]) - key(cen[j])), ss = sps.slice().sort((x, y) => key(x.xy) - key(y.xy));
+      so.forEach((i, k) => { match[i] = ss[k].sp; });
+    } else {
+      const pairs = []; outs.forEach(i => sps.forEach(o => { const d = Math.hypot(o.xy[0] - cen[i][0], o.xy[1] - cen[i][1]); if (d < 8) pairs.push([d, i, o.sp]); }));
+      pairs.sort((x, y) => x[0] - y[0]); const used = new Set();
+      pairs.forEach(([d, i, sp]) => { if (match[i] || used.has(sp.id)) return; match[i] = sp; used.add(sp.id); });
+    }
+  });
+}
+function spaceState(i) {           // free / taken / old-free / old-taken / street-level / none
+  const s = P.spaces[i], sp = match[i];
+  if (sp && sp.s) { const old = sp.at && minsAgo(sp.at) > OLD; return (sp.s === 2 ? 'free' : 'taken') + (old ? '-old' : ''); }
+  // street has its own per-space reports: a space without one is unknown, not "free"
+  if (L.spots.some(x => x.seg === s.seg && x.s)) return 'none';
+  const seg = segById[s.seg]; return seg ? 'seg-' + st(seg) : 'none';
+}
+const FILL = { 'free': '#0E8A5F', 'free-old': '#9FD3BC', 'taken': '#6B7280', 'taken-old': '#C3C8CF', 'seg-free': '#0E8A5F', 'seg-full': '#8A929C', 'seg-none': '#FFFFFF', 'none': '#FFFFFF' };
+function colour() {
+  P.spaces.forEach((s, i) => { const k = spaceState(i); let f = FILL[k];
+    if (s.type === '03') f = '#2563EB'; if (s.type === '07') f = '#F59E0B';
+    const dashed = (k === 'seg-none' || k === 'none') && s.type === '01';
+    shapes[i].setAttribute('fill', f); shapes[i].dataset.s = dashed ? '#6B7280' : '#FFFFFF';
+    shapes[i].setAttribute('stroke-dasharray', dashed ? '.8 .5' : ''); });
+  highlight(sel);
+}
+// shop pin
+const gP = el('g', {});
+const pin = el('circle', { cx: 0, cy: 0, r: 5, fill: '#0F1720', stroke: '#fff', 'stroke-width': 2 }, gP);
+const sl = el('text', { x: 0, y: -9, 'text-anchor': 'middle', 'font-weight': 700, fill: '#0F1720', stroke: '#fff', 'paint-order': 'stroke' }, gP); sl.textContent = 'OA 門市';
+// selection + cards
+let sel = null;
+function highlight(segId) { sel = segId;
+  P.spaces.forEach((s, i) => { const on = segId && s.seg === segId; shapes[i].setAttribute('stroke', on ? '#0F1720' : shapes[i].dataset.s || '#FFFFFF'); shapes[i].setAttribute('stroke-width', on ? .9 : .35); });
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.id === segId)); }
+function zoomSeg(id) { const xs = [0], ys = [0]; P.spaces.forEach(s => { if (s.seg === id) s.pts.forEach(p => { xs.push(p[0]); ys.push(p[1]); }); });
+  fitVB(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); }
+const kindTxt = { '01': '順向 parallel', '02': '垂直 perpendicular', '03': '斜向 angled' };
+const fare = s => (s.fee ? 'NT$' + s.fee.replace('元', '') + '/hr ' : '') + (s.hours || '');
+function segLine(seg) { if (!seg) return 'Not part of a paid street section.'; const k = st(seg), l = liveSeg(seg);
+  const a = k === 'free' ? `<b>${avail(seg)} free</b> of ${total(seg)}` : k === 'full' ? `<b>Full</b> (${total(seg)} spaces)` : 'No live count';
+  return `${a}${l && l.at ? ' at ' + hhmm(l.at) : ''} · ${fare(seg)}`; }
+function spotTxt(sp) { if (!sp || !sp.s) return 'This space sends no status of its own.';
+  const m = minsAgo(sp.at); return `This space: <b>${sp.s === 2 ? '空位 free' : '有車 taken'}</b> since ${mdhm(sp.at)} (${agoTxt(m)} ago)${m > OLD ? ' · not changed for a long time, may be out of date' : ''}`; }
+function showSpace(i) { const s = P.spaces[i], seg = segById[s.seg]; highlight(s.seg);
+  document.getElementById('card').innerHTML = `<b>${seg ? seg.name : s.road || 'Street space'}</b><br>${spotTxt(match[i])}<br>Street: ${segLine(seg)}<br>${P.types[s.type]} · ${kindTxt[s.kind] || ''} · ~${s.d} m from the shop`; }
+// park panel
+const SIDE = { '3052072': '北側 north', '3046227': '南側 south', '3041119': '東側 east · your lane' };
+function renderPark() {
+  const box = document.getElementById('pk-list'); box.innerHTML = '';
+  document.getElementById('pk-sub').textContent = 'Street count = main number. Chips: each space and how long it has been in that state; faded = no change for over 6 h.';
+  P.parkSegs.forEach(id => { const s = segById[id]; if (!s) return; const b = document.createElement('button'); b.className = 'pk';
+    const k = st(s); const badge = k === 'free' ? `<span class="badge ${avail(s) <= 1 ? 'b-low' : 'b-free'}">${avail(s)} free of ${total(s)}</span>` : k === 'full' ? `<span class="badge b-full">Full · ${total(s)}</span>` : '<span class="badge b-none">No live count</span>';
+    const mine = L.spots.filter(sp => sp.seg === id).sort((a, b) => a.id.localeCompare(b.id));
+    const chips = mine.map(sp => { if (!sp.s) return `<span class="cell">No.${sp.id.slice(-2)} 無資料</span>`; const m = minsAgo(sp.at);
+      return `<span class="cell ${sp.s === 2 ? 'f' : 'o'} ${m > OLD ? 'old' : ''}">No.${sp.id.slice(-2)} ${sp.s === 2 ? '空位' : '有車'} · ${agoTxt(m)}</span>`; }).join('');
+    const l = liveSeg(s);
+    b.innerHTML = `<div class="t"><span class="n">${s.name} <span class="side">${SIDE[id]}</span></span>${badge}</div><div class="cells">${chips}</div><div class="none">${l && l.at ? 'Street count at ' + hhmm(l.at) + ' · ' : ''}${fare(s)}</div>`;
+    b.onclick = () => { highlight(id); zoomSeg(id); document.getElementById('card').innerHTML = `<b>${s.name}</b><br>${segLine(s)} · ~${s.d} m from the shop`; };
+    box.appendChild(b); });
+}
+// street list
+const listEl = document.getElementById('list'), liveCb = document.getElementById('live');
+function renderList() { listEl.innerHTML = '';
+  P.segs.filter(s => !/機車/.test(s.name) && s.total).filter(s => !liveCb.checked || st(s) !== 'none').forEach(s => {
+    const b = document.createElement('button'); b.className = 'row' + (sel === s.id ? ' on' : ''); b.dataset.id = s.id; const k = st(s);
+    const badge = k === 'free' ? `<span class="badge ${avail(s) <= 2 ? 'b-low' : 'b-free'}">${avail(s)} free</span>` : k === 'full' ? '<span class="badge b-full">Full</span>' : '<span class="badge b-none">No live data</span>';
+    b.innerHTML = `<div><div class="n">${s.name}</div><div class="m">~${s.d} m · ${total(s)} spaces${s.id === '3041119' ? ' · your lane' : ''}</div></div><div class="r">${badge}<span class="fare">${fare(s)}</span></div>`;
+    b.onclick = () => { highlight(s.id); zoomSeg(s.id); document.getElementById('card').innerHTML = `<b>${s.name}</b><br>${segLine(s)} · ~${s.d} m from the shop`; };
+    listEl.appendChild(b); });
+  const live = P.segs.filter(s => !/機車/.test(s.name) && st(s) === 'free');
+  document.getElementById('summary').textContent = `${live.reduce((a, s) => a + avail(s), 0)} free on ${live.length} nearby streets`;
+}
+liveCb.onchange = renderList;
+// header + warnings
+function renderStamp() {
+  const w = document.getElementById('warn'), f = L.fetched;
+  document.getElementById('stamp').textContent = f ? 'updated ' + mdhm(f) : 'no live data yet';
+  const age = f ? minsAgo(f) : 1e9;
+  const msg = !f ? 'Live data has not loaded. Is the Mac refresh running?' : L.ok === false ? `Last refresh failed (${L.error}). Showing data from ${hhmm(f)}.` : age > 15 ? `Data is ${agoTxt(age)} old. The Mac refresh may have stopped.` : '';
+  w.hidden = !msg; w.textContent = msg;
+}
+function render() { matchSpots(); colour(); renderPark(); renderList(); renderStamp(); }
+// load live.js now and every 5 minutes, without resetting the map
+function loadLive() { const sc = document.createElement('script'); sc.src = 'live.js?t=' + Date.now();
+  sc.onload = () => { if (window.LIVE) L = window.LIVE; render(); sc.remove(); };
+  sc.onerror = () => { renderStamp(); sc.remove(); }; document.body.appendChild(sc); }
+if (!window.EMBED) setInterval(loadLive, 5 * 60 * 1000); setInterval(renderStamp, 60 * 1000);
+// pan / zoom
+function zoom(f, cx, cy) { cx = cx ?? vb.x + vb.w / 2; cy = cy ?? vb.y + vb.h / 2; const w = Math.min(Math.max(vb.w * f, 30), 2.4 * R), k = w / vb.w; vb = { x: cx - (cx - vb.x) * k, y: cy - (cy - vb.y) * k, w, h: vb.h * k }; apply(); }
+document.getElementById('zin').onclick = () => zoom(.6); document.getElementById('zout').onclick = () => zoom(1 / .6);
+const ptr = new Map(); let pinch = null;
+const toMap = (x, y) => { const r = svg.getBoundingClientRect(); return [vb.x + (x - r.left) / r.width * vb.w, vb.y + (y - r.top) / r.height * vb.h]; };
+svg.addEventListener('pointerdown', e => { ptr.set(e.pointerId, [e.clientX, e.clientY]); svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', e => { if (!ptr.has(e.pointerId)) return; const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 1) { const r = svg.getBoundingClientRect(); vb.x -= (e.clientX - prev[0]) / r.width * vb.w; vb.y -= (e.clientY - prev[1]) / r.height * vb.h; apply(); }
+  else if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { const c = toMap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoom(pinch / d, c[0], c[1]); } pinch = d; } });
+const up = e => { ptr.delete(e.pointerId); if (ptr.size < 2) pinch = null; };
+svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+svg.addEventListener('wheel', e => { e.preventDefault(); const c = toMap(e.clientX, e.clientY); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, c[0], c[1]); }, { passive: false });
+const VIEWS = { park: [-80, -55, 12, 8], all: [-150, -150, 150, 150] };
+function setView(v) { fitVB(...VIEWS[v]); ['park', 'all'].forEach(k => { const b = document.getElementById('v-' + k); b.classList.toggle('on', k === v); b.setAttribute('aria-pressed', k === v); }); }
+document.getElementById('v-park').onclick = () => setView('park');
+document.getElementById('v-all').onclick = () => setView('all');
+document.getElementById('zreset').onclick = () => setView('all');
+if (window.LIVE) L = window.LIVE;
+render();
+let saved = null; try { saved = JSON.parse(sessionStorage.getItem('pk-vb') || 'null'); } catch (e) {}
+if (saved) { vb = saved; apply(); } else setView('park');
+if (!window.EMBED) loadLive();
+</script>
+</body>
+</html>

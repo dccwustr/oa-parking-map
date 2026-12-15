@@ -1,0 +1,5 @@
+[theme]
+base="light"
+backgroundColor="#F4F6F8"
+[client]
+toolbarMode="minimal"
