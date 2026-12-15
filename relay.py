@@ -40,12 +40,14 @@ def get(tok, path):
 def main(out):
     tok = token()
     ga = {g['ParkingSegmentID']: g for g in get(tok, 'ParkingSegmentAvailability')}
-    sa = get(tok, 'ParkingSpotAvailability')
+    sa = {s['ParkingSpotID']: s for s in get(tok, 'ParkingSpotAvailability')}
+    allspots = get(tok, 'ParkingSpot')
     lanes = []
     for sid in P['parkSegs']:
         g = ga.get(sid, {})
-        spots = sorted(({'no': s['ParkingSpotID'][-2:], 's': s.get('SpotStatus'), 'at': s.get('DataCollectTime')}
-                        for s in sa if s.get('ParkingSegmentID') == sid), key=lambda x: x['no'])
+        spots = sorted(({'no': p['ParkingSpotID'][-2:], 's': sa.get(p['ParkingSpotID'], {}).get('SpotStatus'),
+                         'at': sa.get(p['ParkingSpotID'], {}).get('DataCollectTime')}
+                        for p in allspots if p.get('ParkingSegmentID') == sid), key=lambda x: x['no'])
         lanes.append({'id': sid, 'name': SEGS[sid]['name'], 'side': SIDE.get(sid, ('', ''))[0],
                       'avail': g.get('AvailableSpaces'), 'total': g.get('TotalSpaces') or SEGS[sid]['total'],
                       'at': g.get('DataCollectTime'), 'spots': spots})

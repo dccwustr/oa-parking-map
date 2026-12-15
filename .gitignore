@@ -2,3 +2,7 @@
 __pycache__/
 *.log
 mock_*.png
+widget/replies.json
+widget/*.svg
+widget/start.js
+widget/.check*
