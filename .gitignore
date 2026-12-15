@@ -6,3 +6,7 @@ widget/replies.json
 widget/*.svg
 widget/start.js
 widget/.check*
+widget/mock_*.png
+widget/index.html
+widget/preview.json
+widget/look.json
