@@ -1,0 +1,32 @@
+name: park-relay
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # GitHub runs this late at busy times (often every 10-15 min)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: park-relay
+  cancel-in-progress: false
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch TDX and write park.json
+        env:
+          TDX_CLIENT_ID: ${{ secrets.TDX_CLIENT_ID }}
+          TDX_CLIENT_SECRET: ${{ secrets.TDX_CLIENT_SECRET }}
+        run: |
+          mkdir -p out
+          python relay.py out/park.json
+      - name: Publish to the data branch (one commit, replaced each run)
+        run: |
+          cd out
+          git init -q -b data
+          git config user.name park-relay
+          git config user.email park-relay@users.noreply.github.com
+          git add park.json
+          git commit -q -m "park.json $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
