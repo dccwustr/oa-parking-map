@@ -236,7 +236,7 @@ function renderStamp() {
   const w = document.getElementById('warn'), f = L.fetched;
   document.getElementById('stamp').textContent = f ? 'updated ' + mdhm(f) : 'no live data yet';
   const age = f ? minsAgo(f) : 1e9;
-  const msg = !f ? 'Live data has not loaded. Is the Mac refresh running?' : L.ok === false ? `Last refresh failed (${L.error}). Showing data from ${hhmm(f)}.` : age > 15 ? `Data is ${agoTxt(age)} old. The Mac refresh may have stopped.` : '';
+  const msg = !f ? (L.error ? `Live data could not load (${L.error}).` : 'Live data has not loaded yet.') : L.ok === false ? `Last refresh failed (${L.error}). Showing data from ${hhmm(f)}.` : age > 15 ? `Data is ${agoTxt(age)} old. Updates may have stopped.` : '';
   w.hidden = !msg; w.textContent = msg;
 }
 function render() { matchSpots(); colour(); renderPark(); renderList(); renderStamp(); }

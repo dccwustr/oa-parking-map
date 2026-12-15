@@ -75,7 +75,7 @@ def current():
     except Exception as e:
         old = dict(st.session_state.get('last_good') or {})
         old.setdefault('spots', []); old.setdefault('segs', {}); old.setdefault('fetched', None)
-        why = 'TDX key missing in app Secrets' if isinstance(e, KeyError) else type(e).__name__
+        why = 'TDX key missing in app Secrets' if isinstance(e, KeyError) or 'Secret' in type(e).__name__ else type(e).__name__
         old.update(ok=False, error='%s at %s' % (why, datetime.now(TPE).strftime('%H:%M')))
         return old
 
